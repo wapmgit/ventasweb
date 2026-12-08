@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redirect;
 use App\Models\Pedidos;
+use App\Models\Articulos;
 use App\Models\DetallesPedidos;
 use Carbon\Carbon;
 use DB;
@@ -64,11 +65,14 @@ class PedidosApiController extends Controller
 				$arr=json_decode( $arrayarticulos[$i],TRUE);  
 				$longart=count($arr);
 							for ($j=0;$j<$longart;$j++){
+								$articulos=Articulos::find($arr[$j]['idarticulo']);
 						            $detalle=new DetallesPedidos();
 									$detalle->idpedido=$venta->idpedido;
 									$detalle->idarticulo=$arr[$j]['idarticulo']; 		
 									$detalle->costoarticulo=(float)$arr[$j]['costo'];
 									$detalle->cantidad=$arr[$j]['cantidad'];
+									$detalle->unidad=$articulos->unidad;
+									$detalle->cntgrp=$articulos->cntgrupo;
 									$detalle->descuento=0;
 									$detalle->precio_venta=$arr[$j]['precio'];
 									$detalle->fecha_emi=$mytime->toDateTimeString();	

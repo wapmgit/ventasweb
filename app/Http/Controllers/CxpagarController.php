@@ -515,7 +515,7 @@ $this->middleware('auth');
 		return Redirect::to('showcxp/'.$request->get('idcliente'));
 	}
 		public function multiple (Request $request){
-			//dd($request);
+		//dd($request);
 //	// try{
  //  DB::beginTransaction();
  
@@ -553,7 +553,7 @@ $this->middleware('auth');
 									$movb->identificacion=$paciente->nombre;
 									$movb->ced=$paciente->rif;	
 									$movb->tipo_per="P";
-									$movb->monto=$abono;
+									$movb->monto=$request->get('montom');
 									$movb->tasadolar=$moneda[2];
 									$mytime=Carbon::now('America/Caracas');
 									$movb->fecha_mov=$mytime->toDateTimeString();	
