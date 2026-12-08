@@ -72,7 +72,7 @@ class PedidosApiController extends Controller
 									$detalle->costoarticulo=(float)$arr[$j]['costo'];
 									$detalle->cantidad=$arr[$j]['cantidad'];
 									$detalle->unidad=$articulos->unidad;
-									$detalle->cntgrp=$articulos->cntgrupo;
+									$detalle->cntgrp=1;
 									$detalle->descuento=0;
 									$detalle->precio_venta=$arr[$j]['precio'];
 									$detalle->fecha_emi=$mytime->toDateTimeString();	

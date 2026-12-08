@@ -646,10 +646,13 @@ public function show(Request $request,$id){
 					//
 							for ($j=0;$j<$longart;$j++){
 						            $detalle=new DetallesPedidos();
+									$articulos=Articulos::find($arr[$j]['idarticulo']);
 									$detalle->idpedido=$venta->idpedido;
 									$detalle->idarticulo=$arr[$j]['idarticulo']; 		
 									$detalle->costoarticulo=(float)$arr[$j]['costo'];
 									$detalle->cantidad=$arr[$j]['cantidad'];
+									$detalle->unidad=$articulos->unidad;
+									$detalle->cntgrp=1;
 									$detalle->descuento=0;
 									$detalle->precio_venta=$arr[$j]['precio'];
 									$detalle->fecha=$mytime->toDateTimeString();	
