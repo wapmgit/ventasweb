@@ -25,7 +25,7 @@ $cefe=0;?>
 <div class="row">
   <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
   
-    <span ><strong>Vendedor -></strong> <?php echo $searchText; $acump=0;?>    </span>
+    <span ><strong>Vendedor -></strong> <?php echo $searchText; $acump=0;?> <strong>Ruta -></strong> {{$nombreruta}}   </span>
   </div>
   
 	<div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">

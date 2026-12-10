@@ -17,6 +17,7 @@ use App\Models\Devolucion;
 use App\Models\Detalledevolucion;
 use App\Models\Clientes;
 use App\Models\Recibos;
+use App\Models\Rutas;
 use App\Models\Monedas;
 use App\Models\MovBancos;
 use Carbon\Carbon;
@@ -448,10 +449,12 @@ public function show(Request $request,$id){
 	public function reporte(Request $request){
 		$rol=DB::table('roles')-> select('editpedido')->where('iduser','=',$request->user()->id)->first();
 		$rutas=DB::table('rutas')->get();
-		if ($request->get('idvendedor'))
+	$ruta=$request->get('ruta');
+	if($ruta==0){ $c=">"; $idr=0; $nombreruta="Todas las Rutas";}else{
+		$datoruta=Rutas::findOrFail($ruta); $nombreruta=$datoruta->nombre;
+		$c="="; $idr=$ruta;}
+	if ($request->get('idvendedor'))
         {		
-		$ruta=$request->get('ruta');
-	if($ruta==0){ $c=">"; $idr=0;}else{$c="="; $idr=$ruta;}
 		$query=trim($request->get('idvendedor'));
 		$empresa=DB::table('empresa')-> where('idempresa','=','1')->first();
 		$vendedor=DB::table('vendedores')->get();
@@ -476,16 +479,18 @@ public function show(Request $request,$id){
 		$vendedor=DB::table('vendedores')->get();
 		$detalles=DB::table('detalle_pedido as dv')
 		->join('pedidos as ve','ve.idpedido','=','dv.idpedido')
+		->join('clientes as cli','cli.id_cliente','=','ve.idcliente')
 		-> join('articulos as a','dv.idarticulo','=','a.idarticulo')
 		-> select(DB::raw('sum(dv.cantidad) as cantidad'),DB::raw('sum(dv.cantidad*a.peso) as pesot'),DB::raw('sum(dv.precio_venta*dv.cantidad) as mventa'),'a.nombre as articulo','a.stock','a.idarticulo')
 		->where('ve.devolu','=',0)
 		->where('ve.impor','=',0)
+		->where('cli.ruta',$c,$idr)
 		->groupby('dv.idarticulo')
 		->get();		
 		$query="Todos Vendedores";
 		$valida=0;
 			}
-		return view("reportes.pedido.index",["rol"=>$rol,"rutas"=>$rutas,"valida"=>$valida,"vendedor"=>$vendedor,"ventas"=>$detalles,"searchText"=>$query,"empresa"=>$empresa]);
+		return view("reportes.pedido.index",["nombreruta"=>$nombreruta,"rol"=>$rol,"rutas"=>$rutas,"valida"=>$valida,"vendedor"=>$vendedor,"ventas"=>$detalles,"searchText"=>$query,"empresa"=>$empresa]);
 	}
 	public function ajustepv(Request $request, $id){
 	

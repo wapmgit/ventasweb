@@ -160,7 +160,7 @@ return $insertar_ceros = $recibo.$numero;
                     <?php echo date("d-m-Y h:i:s a",strtotime($nota->fecha)); ?>
                 </div>
             </div> 
-
+@include('proveedores.pagar.modalanular')
 			<div class="col-12">
                     <div class="form-group" align="center">  
                       <a <?php if ($link==1){?>href="{{route('showcxp',['id'=>$nota->idproveedor])}}"<?Php } else {?>
@@ -169,7 +169,9 @@ return $insertar_ceros = $recibo.$numero;
 					  
 					  <button id="regresar" class="btn btn-danger btn-sm">Regresar</button></a>
                      <button type="button" id="imprimir" class="btn btn-primary btn-sm" data-dismiss="modal">Imprimir</button>
-
+				@if($rol->anularnotadm==1)
+				@if($nota->monto==$nota->pendiente)<a href="#" data-toggle="modal" data-target="#modal-delete-{{$nota->idnota}}" class="text-danger">					
+					<button id="anular" class="btn btn-warning btn-sm">Anular</button></a>@endif @endif
                     </div>
 			</div>
 </div>
