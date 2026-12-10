@@ -26,6 +26,7 @@ use App\Http\Controllers\MonedasController;
 use App\Http\Controllers\RutasController;
 use App\Http\Controllers\PedidoSheinController;
 use App\Http\Controllers\CampanaController;
+use App\Http\Controllers\FiscalController;
 
 
 Route::get('/', function () {
@@ -234,6 +235,7 @@ Route::get('retcompra', [CxpagarController::class, 'retencion'])->name('retcompr
 Route::get('retgasto', [CxpagarController::class, 'retenciongasto'])->name('retgasto');
 Route::get('pagocxp', [CxpagarController::class, 'pago'])->name('pagocxp');
 Route::get('multiplecxp', [CxpagarController::class, 'multiple'])->name('multiplecxp');
+Route::post('anularnotadmproveedor', [CxpagarController::class, 'anularnotadmproveedor'])->name('anularnotadmproveedor');
 
 //informes de ventas
 Route::get('resumenventas', [ReportesventasController::class, 'ventas'])->name('resumenventas');
@@ -375,3 +377,8 @@ Route::get('newmoneda', [MonedasController::class, 'create'])->name('newmoneda')
 Route::post('savemoneda', [MonedasController::class, 'store'])->name('savemoneda');
 Route::get('editmoneda/{id}', [MonedasController::class, 'edit'])->name('editmoneda');
 Route::post('updatemoneda', [MonedasController::class, 'update'])->name('updatemoneda');
+//de la fiscal
+Route::get('/test-fiscal', [FiscalController::class, 'probarImpresora']);
+Route::get('/test-serial', [FiscalController::class, 'consultarSerial']);
+Route::get('/test-status', [FiscalController::class, 'consultarStatus']);
+Route::get('/test-factura', [FiscalController::class, 'probarFactura']);
