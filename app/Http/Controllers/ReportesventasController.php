@@ -243,6 +243,12 @@ class ReportesventasController extends Controller
             -> whereBetween('n.fecha', [$query, $query2])
 			-> groupby('n.tipodoc')
             ->first();
+			$dinerodevuelto=DB::table('devoludinero')
+			 -> select(DB::raw('sum(monto) as monto'),DB::raw('sum(recibido) as recibido'),'moneda')
+			 -> where ('documento','=',"FAC")
+			  -> whereBetween('fecha', [$query, $query2])
+			  -> groupby('idbanco','moneda')
+            ->get();
 			//$query2=date("Y-m-d",strtotime($query2."- 1 days"));
 				  } else {
 			$filtro=$request->get('usuario');
@@ -350,7 +356,14 @@ class ReportesventasController extends Controller
             -> whereBetween('n.fecha', [$query, $query2])
 			-> groupby('n.tipodoc')
             ->first();
-			//dd($ingresosnd);	  
+			//dd($ingresosnd);	
+		$dinerodevuelto=DB::table('devoludinero')
+			 -> select(DB::raw('sum(monto) as monto'),DB::raw('sum(recibido) as recibido'),'moneda')
+			 -> where ('documento','=',"FAC")
+			 -> where ('usuario','=',$user)
+			  -> whereBetween('fecha', [$query, $query2])
+			   -> groupby('idbanco','moneda')
+            ->get();			
 				  }
 	  if($request->get('usuario') == "0"){
 			$filtro="Todas las Cajas";
@@ -448,14 +461,19 @@ class ReportesventasController extends Controller
             -> whereBetween('n.fecha', [$query, $query2])
 			-> groupby('n.tipodoc')
             ->first();
-			
+			$dinerodevuelto=DB::table('devoludinero')
+			 -> select(DB::raw('sum(monto) as monto'),DB::raw('sum(recibido) as recibido'),'moneda')
+			 -> where ('documento','=',"FAC")
+			  -> whereBetween('fecha', [$query, $query2])
+			   -> groupby('idbanco','moneda')
+            ->get();
 				  }		
 				  $query2=date("Y-m-d",strtotime($query2."- 1 days"));	  
 		} }else { 
 	return view("reportes.mensajes.noautorizado");
 	}
 
-        return view('reportes.ventas.corte.index',["detdevol"=>$detvol,"cobranzant"=>$cobranzant,"papartado"=>$papartado,"filtro"=>$filtro,"datos"=>$datos,"devolucion"=>$devolucion,"impuestos"=>$impuestos,"comision"=>$comisiones,"empresa"=>$empresa,"ingresos"=>$ingresos,"cobranza"=>$cobranza,"pagos"=>$pagos,"searchText"=>$query,"searchText2"=>$query2,"usuario"=>$usuario,"ingresosnd"=>$ingresosnd]);    
+        return view('reportes.ventas.corte.index',["dinerodevuelto"=>$dinerodevuelto,"detdevol"=>$detvol,"cobranzant"=>$cobranzant,"papartado"=>$papartado,"filtro"=>$filtro,"datos"=>$datos,"devolucion"=>$devolucion,"impuestos"=>$impuestos,"comision"=>$comisiones,"empresa"=>$empresa,"ingresos"=>$ingresos,"cobranza"=>$cobranza,"pagos"=>$pagos,"searchText"=>$query,"searchText2"=>$query2,"usuario"=>$usuario,"ingresosnd"=>$ingresosnd]);    
   }
   	public function cobranza(Request $request)
     {   

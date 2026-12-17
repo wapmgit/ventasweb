@@ -5,7 +5,7 @@
 <div class="row">
 		@include('reportes.ventas.corte.search')
 </div>
-<?php $acum=0;$efe=0;$deb=0;$che=0;$tra=0; $acumcnt=0; $acumcntrec=0;
+<?php $acum=0;$efe=0;$deb=0;$che=0;$tra=0; $acumcnt=0; $acumcntrec=0;$tdinerodevolu=0;
 $cefe=0;?>
   <!-- Main content -->
             <div class="invoice p-3 mb-3">
@@ -116,6 +116,15 @@ $cefe=0;?>
           <td><?php if( $cob->sumcaja==0){echo "-";} echo number_format($cob->monto, 2,',','.')." $"; ?></td>
         </tr>
         @endforeach
+		         @foreach ($dinerodevuelto as $cob)
+		   <?php $tingreso=$tingreso-$cob->monto;	 
+		   $tdinerodevolu=$tdinerodevolu+$cob->monto?>
+      <tr >
+          <td><?php  echo $cob->moneda; ?></td>
+          <td><?php echo number_format($cob->recibido, 2,',','.'); ?></td>
+          <td><?php echo "-".number_format($cob->monto, 2,',','.')." $"; ?></td>
+        </tr>
+        @endforeach
         <tr><td colspan="2" align="center"><strong>Total Desglose de ventas</strong></td><td><strong><?php echo number_format($tingreso, 2,',','.')." $"; ?></strong></td></tr>
       </table>
 	  </br>
@@ -222,7 +231,8 @@ $cefe=0;?>
         </tr>
 		 <?php } ?> 
         @endforeach
-		    <tr><td colspan="2" align="center"><strong>Total Ingresos</strong></td><td><strong><?php echo number_format($tcobro, 2,',','.')." $"; ?></strong></td></tr>
+		<?php if($tdinerodevolu>0){?><tr><td colspan="2"><b>Devolucion Dinero</b></td><td> -{{number_format($tdinerodevolu, 2,',','.')}}</td></tr><?php }?>
+		    <tr><td colspan="2" align="center"><strong>Total Ingresos</strong></td><td><strong><?php echo number_format(($tcobro-$tdinerodevolu), 2,',','.')." $"; ?></strong></td></tr>
       </table>
       </br>
 	  </div>

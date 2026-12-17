@@ -340,9 +340,9 @@ $this->middleware('auth');
             } 
    return Redirect::to('cxp');
  }
-	 	public function shownota($id){
+	 	public function shownota(Request $request, $id){
 		$dato=explode("_",$id);		
-		
+		$rol=DB::table('roles')-> select('anularnotadm')->where('iduser','=',$request->user()->id)->first();
 		$empresa=DB::table('empresa')-> where('idempresa','=','1')->first();
         $nota=DB::table('notasadmp as no')
 		->join('proveedores as p','p.idproveedor','=','no.idproveedor')
@@ -369,7 +369,7 @@ $this->middleware('auth');
 			->get();
 		}
 
-  return view("proveedores.pagar.detallend",["tipo"=>$tipo,"link"=>$dato[1],"nota"=>$nota,"empresa"=>$empresa,"pagos"=>$pagos,"datond"=>$pndconnc,]);
+  return view("proveedores.pagar.detallend",["rol"=>$rol,"tipo"=>$tipo,"link"=>$dato[1],"nota"=>$nota,"empresa"=>$empresa,"pagos"=>$pagos,"datond"=>$pndconnc,]);
 	}
 		public function aplicanc(Request $request)
 	{
@@ -624,5 +624,16 @@ catch(\Exception $e)
 	return view("reportes.mensajes.msgerror",["mensaje"=>$mensaje]);
 } */
 		return Redirect::to('cxp');
+	}
+	public function anularnotadmproveedor(Request $request){
+
+			$notas=Notasadmp::findOrFail($request->get('id'));
+			$mnota=$notas->monto;
+			$notas->monto=0;
+			$notas->pendiente=0;
+			$notas->referencia=$notas->referencia." Anulado. $".$mnota;
+			 $notas->update();
+
+    return Redirect::to('historico/'.$notas->idproveedor);
 	}
 }

@@ -35,7 +35,31 @@
 
             		</div>
             	</div>
-				<p align="center"><span> <?php if ($venta->saldo ==0){?> <b>¿Generar Nota de Credito? </b><input type="checkbox" name="nc"></input><?php } ?></span></p>
+				@if ($venta->saldo == 0)
+    <div class="text-center">
+
+<div id="opciones_devolucion_nc" style="margin-top: 6px;">
+    <label style="margin-right: 12px;">
+        <input type="radio" name="devolver_dinero" value="1">
+        ¿Se devuelve el dinero al cliente? (Sí)
+    </label><br>
+
+    <div id="list_idpago" style="display:none; margin: 8px 0 8px 20px;">
+        @foreach($recibo as $red)
+            <label style="display:block; font-weight: normal;">
+                <input type="radio" name="idpago" value="{{ $red->idrecibo }}_{{ $red->idpago }}"> 
+                Moneda: {{ $red->idbanco }}
+            </label>
+        @endforeach
+    </div>
+
+    <label>
+        <input type="radio" name="devolver_dinero" value="0" checked>
+        No devolver dinero (Queda a favor / crédito)
+    </label>
+</div>
+    </div>
+@endif
 			</div>
 	
 			<div class="modal-footer">
@@ -53,10 +77,20 @@
 
   @push ('scripts')
 <script> 
+    // Detectar cambio en los radios principales
+    $(document).on('change', 'input[name="devolver_dinero"]', toggleListIdPago);
+function toggleListIdPago() {
+        var devolver = $('input[name="devolver_dinero"]:checked').val();
 
- $('#senddevolu').on("click",function(){ 
-
- document.getElementById('formulario').submit(); })
+        if (devolver === '1') {
+            $('#list_idpago').slideDown(150);
+        } else {
+            $('#list_idpago').slideUp(150);
+            $('input[name="idpago"]').prop('checked', false);
+        }
+    }
+    // Estado inicial
+    toggleListIdPago();
 
 	</script>
 @endpush

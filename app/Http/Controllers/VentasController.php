@@ -16,6 +16,7 @@ use App\Models\Articulos;
 use App\Models\Apartado;
 use App\Models\Seriales;
 use App\Models\Devolucion;
+use App\Models\Devoludinero;
 use App\Models\Detalledevolucion;
 use App\Models\Formalibre;
 use App\Models\Clientes;
@@ -23,6 +24,7 @@ use App\Models\Agrupados;
 use App\clase\Errores;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
+use App\Services\ImpresoraFiscalService;
 use DB;
 use Auth;
 
@@ -73,7 +75,7 @@ class VentasController extends Controller
         }
     }
     public function create(Request $request){
-		$rol=DB::table('roles')-> select('ajustasaventa','crearventa','aplidescuento','cambiarprecioventa','factsinexis','cargarapida')->where('iduser','=',$request->user()->id)->first();	
+		$rol=DB::table('roles')-> select('ajustasaventa','crearventa','aplidescuento','cambiarprecioventa','factsinexis','cargarapida','docFiscal')->where('iduser','=',$request->user()->id)->first();	
 		 $empresa=DB::table('empresa')->join('sistema','sistema.idempresa','=','empresa.idempresa')->first();
 		 if ($empresa->orderart==1){$order="nombre";}else{$order="idarticulo";}
 		if ($rol->crearventa==1){
@@ -127,12 +129,12 @@ class VentasController extends Controller
 	}
 	}	
     public function store(Request $request){
-	//dd($request);
+
 		$empresa=DB::table('empresa')-> where('idempresa','=','1')->first();
 		$cal_comi=$empresa->calc_comi;
 		$user=Auth::user()->name;
 		$mcomi=0;
-  
+	$rol=DB::table('roles')-> select('docFiscal')->where('iduser','=',$request->user()->id)->first();	
   DB::beginTransaction(); 
   try{
    $contador=DB::table('venta')->select('idventa')->limit('1')->orderby('idventa','desc')->first();
@@ -142,7 +144,7 @@ class VentasController extends Controller
     $venta=new Ventas;
 	$idcliente=explode("_",$request->get('id_cliente'));
     $venta->idcliente=$idcliente[0];
-    $venta->tipo_comprobante=$request->get('tipo_comprobante');
+    $venta->tipo_comprobante="FAC";
     $venta->serie_comprobante=$request->get('serie_comprobante');
     $venta->idvendedor=$request->get('nvendedor');
     $venta->num_comprobante=($numero+1);
@@ -308,6 +310,133 @@ catch(\Exception $e)
     DB::rollback();
 	return view("reportes.mensajes.msgerror",["mensaje"=>$mensaje]);
 } 
+//de los fiscal
+// De lo fiscal
+$fiscalService = app(\App\Services\ImpresoraFiscalService::class);
+$configFiscal  = $fiscalService->resolverConfiguracion();
+$modoFiscal    = $configFiscal['modo'] ?? ImpresoraFiscalService::MODO_DESACTIVADO;
+
+// 1. Empresa: activa si el modo no es 'desactivado'
+$empresaFiscalActiva = ($modoFiscal !== ImpresoraFiscalService::MODO_DESACTIVADO);
+
+// 2. Rol: 1 permite fiscal, 0 no permite
+$usuarioPuedeFiscal = (bool) ($rol->docFiscal ?? 0);
+
+// 3. Solicitud desde la vista / request
+$solicitoDocFiscal = ($request->input('tipo_comprobante') === 'docFiscal');
+
+$emitirDocumentoFiscal = $empresaFiscalActiva && $usuarioPuedeFiscal && $solicitoDocFiscal;
+
+if ($emitirDocumentoFiscal) {
+    $datosCliente = [
+        'nombre'    => $cli->nombre ?? 'CLIENTE GENERICO',
+        'rif'       => $cli->cedula ?? $cli->rif ?? 'V-00000000-0',
+        'direccion' => $cli->direccion ?? 'S/D',
+    ];
+
+    $itemsFiscales = [];
+    $totalArticulos = is_array($idarticulo) ? count($idarticulo) : 0;
+    for ($i = 0; $i < $totalArticulos; $i++) {
+        $art = Articulos::findOrFail($idarticulo[$i]);
+        $ivaArticulo = $art ? $art->iva : 16;
+        $itemsFiscales[] = [
+            'desc'     => $art ? $art->nombre : ('ARTICULO ' . $idarticulo[$i]),
+            'qty'      => $cantidad[$i],
+            'price'    => $precio_venta[$i],
+            'tax_iva'  => $fiscalService->mapearTaxIva($ivaArticulo),
+            'incl_tax' => 'n',
+        ];
+    }
+
+    $pagosFiscales = [];
+    if ($request->get('totala') > 0 && is_array($idpago)) {
+        $mapaPagosFiscal = [
+            1 => 1,
+            2 => 1,
+            3 => 1,
+            4 => 1,
+            5 => 1,
+            6 => 1,
+            7 => 1,
+            8 => 1,
+        ];
+
+        foreach ($idpago as $idx => $pagoId) {
+            $montoRaw = $tmonto[$idx] ?? 0;
+            $montoEscalado = $fiscalService->escalarMonto($montoRaw);
+
+            if ($montoEscalado > 0) {
+                $idFiscal = $mapaPagosFiscal[(int) $pagoId] ?? 1;
+
+                $pagosFiscales[] = [
+                    'id'     => $idFiscal,
+                    'amount' => $montoRaw,
+                ];
+            }
+        }
+    }
+
+    \Illuminate\Support\Facades\Log::info('Arreglos fiscales antes de secuencia', [
+        'venta_id'      => $venta->idventa,
+        'idarticulo'    => $idarticulo ?? null,
+        'idpago'        => $idpago ?? null,
+        'tmonto'        => $tmonto ?? null,
+        'itemsFiscales' => $itemsFiscales,
+        'pagosFiscales' => $pagosFiscales,
+    ]);
+
+    $secuenciaFiscal = $fiscalService->construirSecuenciaFactura($datosCliente, $itemsFiscales, $pagosFiscales, 't');
+
+    if ($modoFiscal === \App\Services\ImpresoraFiscalService::MODO_NAVEGADOR) {
+        $resFiscal = [
+            'ok'            => false,
+            'transport'     => 'browser',
+            'modo'          => $modoFiscal,
+            'numero_fiscal' => null,
+            'message'       => 'Modo navegador pendiente de ejecución en cliente.',
+            'detalles'      => [],
+        ];
+    } else {
+        $resFiscal = $fiscalService->ejecutarSecuenciaFacturaServidor(
+            $configFiscal['url'],
+            $secuenciaFiscal,
+            $modoFiscal
+        );
+
+        \Illuminate\Support\Facades\Log::info('Respuesta ejecucion fiscal', [
+            'venta_id' => $venta->idventa,
+            'res'      => $resFiscal,
+        ]);
+
+        if (! ($resFiscal['ok'] ?? false)) {
+            $logsc = new Errores();
+            $logsc->logs('Error fiscal venta #' . $venta->idventa . ': ' . ($resFiscal['message'] ?? 'Fallo'), $user);
+        }
+    }
+
+    $ultimoDetalle = !empty($resFiscal['detalles']) ? end($resFiscal['detalles']) : null;
+    $errorCode = data_get($ultimoDetalle, 'resultado.error_code');
+
+    if (($resFiscal['ok'] ?? false) === true && $errorCode === null) {
+        $errorCode = '0';
+    }
+
+    $actvFiscal = Ventas::where('idventa', $venta->idventa)->firstOrFail();
+    $actvFiscal->numero_fiscal     = $resFiscal['numero_fiscal'] ?? $venta->numero_fiscal;
+    $actvFiscal->fiscal_enviado    = (bool) ($resFiscal['ok'] ?? false);
+    $actvFiscal->fiscal_error_code = $errorCode !== null ? (string) $errorCode : null;
+    $actvFiscal->fiscal_respuesta  = json_encode($resFiscal);
+    $actvFiscal->save();
+	//del log 
+	\Illuminate\Support\Facades\Log::info('Venta actualizada con estado fiscal', [
+    'venta_id'          => $actvFiscal->idventa,
+    'tipo_comprobante'  => $actvFiscal->tipo_comprobante,
+    'numero_fiscal'     => $actvFiscal->numero_fiscal,
+    'fiscal_enviado'    => $actvFiscal->fiscal_enviado,
+    'fiscal_error_code' => $actvFiscal->fiscal_error_code,
+]);
+}
+//cierre fiscal
 	if($request->get('convertir')=="on"){
 	  return Redirect::to('fbs/'.$venta->idventa);
 	}
@@ -336,12 +465,14 @@ catch(\Exception $e)
             ->get();
 			$recibo=DB::table('recibos as r')-> where ('r.idventa','=',$id)
             ->get();
+			$dinerodevuelto=DB::table('devoludinero')-> where ('documento','=',"FAC")-> where ('iddocumento','=',$id)
+            ->get();
 		 $ncredito=DB::table('notasadm as na')
             -> select('descripcion','referencia','monto')
             -> where ('na.iddocnc','=',$id)
             ->get();
 			//dd($ncredito);
-            return view("ventas.venta.devolucion",["ncredito"=>$ncredito,"rol"=>$rol,"venta"=>$venta,"detalles"=>$detalles,"recibo"=>$recibo,"empresa"=>$empresa]);
+            return view("ventas.venta.devolucion",["dinerodevuelto"=>$dinerodevuelto,"ncredito"=>$ncredito,"rol"=>$rol,"venta"=>$venta,"detalles"=>$detalles,"recibo"=>$recibo,"empresa"=>$empresa]);
 		} else { 
 			return view("reportes.mensajes.noautorizado");
 		}
@@ -480,8 +611,9 @@ public function devolucion(Request $request){
 	return Redirect::to('showdevolucion/'.$request->get('vidventa'));      
     }
 public function devoluparcial(Request $request) {
-   DB::beginTransaction(); 
-    try {
+	
+ /*  DB::beginTransaction(); 
+    try {*/
         $user = Auth::user()->name;
         $vdolar = floatval($request->get('tasa', 1));
         
@@ -498,7 +630,7 @@ public function devoluparcial(Request $request) {
         // Totales anteriores y nuevos de la línea (EN DÓLARES)
         $auxAnt = $cantidadAnt * $precioAnt;
         $auxNew = $cantidadNew * $precioNew;
-        
+     
         $nc = ($cantidadAnt - $cantidadNew);
         $newcomi = (($cantidadNew * $precioNew) * ($detalleventa->pcomiarti / 100));
         $mnc = $auxAnt - $auxNew; // Monto de la nota de crédito en dólares
@@ -532,7 +664,7 @@ public function devoluparcial(Request $request) {
 		$exeBs   = round($subexenew * $vdolar, 2);
 		$exeantBs   = round($subexeant * $vdolar, 2);
         $aventa = Ventas::findOrFail($request->get('idventa'));
-        $abono = $aventa->total_venta - $aventa->saldo;
+ 
          $mytime = Carbon::now('America/Caracas');
         // --- ACTUALIZACIÓN DE ACUMULADORES EN LA VENTA (DÓLARES) ---
         $aventa->base = round(($aventa->base  - $baseantBs) + $baseBs, 2);
@@ -544,33 +676,15 @@ public function devoluparcial(Request $request) {
         $descuento = $aventa->descuento;
         $aventa->total_venta = round(($aventa->total_venta - ($auxAnt + $descuento)) + $auxNew, 2);
         $aventa->total_pagar = 0; 
-
-        if ($abono == 0) {
-            $aventa->saldo = round(($aventa->saldo - ($auxAnt + $descuento)) + $auxNew, 2);
-        } else {
-			if(($abono >$aventa->total_venta) and ($aventa->saldo > 0)){
-			$aventa->saldo=0;
-			$contador = DB::table('notasadm')->select(DB::raw('count(ndocumento) as doc'))->where('tipo', '=', 2)->first();
-            $numero = ($contador == NULL) ? 0 : $contador->doc;
-
-            $paciente = new Notasadm;
-            $paciente->tipo = 2;
-            $paciente->ndocumento = $numero + 1;
-            $paciente->idcliente = $aventa->idcliente;
-            $paciente->descripcion = "N/C por Devolucion";
-            $paciente->referencia = $aventa->tipo_comprobante . " " . $aventa->serie_comprobante . " " . $aventa->num_comprobante;
-            $paciente->monto =$abono - $aventa->total_venta; // Monto en dólares (o el equivalente si tu BD maneja divisa)
-            $paciente->fecha = $mytime->toDateTimeString();
-            $paciente->pendiente = $abono - $aventa->total_venta;
-            $paciente->pordevolucion = 1;
-            $paciente->iddocnc = $request->get('idventa');
-            $paciente->usuario = Auth::user()->name;
-            $paciente->save();
-				
-			}else{
-            $aventa->saldo = round($aventa->total_venta - $abono, 2);
-			}
-        }                                    
+		$saldoAnterior = floatval($aventa->saldo);
+		$abonoAnterior = max(0, round(floatval($aventa->total_venta) - $saldoAnterior, 2));
+		   if ($saldoAnterior <= 0) {
+				// Venta ya estaba pagada: no dejar saldo negativo en la factura
+				$aventa->saldo = 0;
+			} else {
+				// Venta con saldo pendiente: si lo abonado cubre o supera el nuevo total, saldo = 0
+				$aventa->saldo = max(0, round($aventa->total_venta - $abonoAnterior, 2));
+			}                                 
 
         $aventa->montocomision = round(($aventa->montocomision - $oldcomi) + $newcomi, 2);  
 
@@ -600,30 +714,84 @@ public function devoluparcial(Request $request) {
         $kar->save();   
 
         // Generar Nota de Crédito si aplica
-        if ($request->get('nc') == "on") {
-            $contador = DB::table('notasadm')->select(DB::raw('count(ndocumento) as doc'))->where('tipo', '=', 2)->first();
-            $numero = ($contador == NULL) ? 0 : $contador->doc;
+        $devolverDinero = $request->input('devolver_dinero');
 
-            $paciente = new Notasadm;
-            $paciente->tipo = 2;
-            $paciente->ndocumento = $numero + 1;
-            $paciente->idcliente = $aventa->idcliente;
-            $paciente->descripcion = "N/C por Devolucion";
-            $paciente->referencia = $aventa->tipo_comprobante . " " . $aventa->serie_comprobante . " " . $aventa->num_comprobante;
-            $paciente->monto = $mnc; // Monto en dólares (o el equivalente si tu BD maneja divisa)
-            $paciente->fecha = $mytime->toDateTimeString();
-            $paciente->pendiente = $mnc;
-            $paciente->pordevolucion = 1;
-            $paciente->iddocnc = $request->get('idventa');
-            $paciente->usuario = Auth::user()->name;
-            $paciente->save();
-        }     
+if ($devolverDinero === '0' || $devolverDinero === 0) {
+    // Generar Nota de Crédito en notasadm (saldo a favor)
+    $contador = DB::table('notasadm')
+        ->select(DB::raw('count(ndocumento) as doc'))
+        ->where('tipo', '=', 2)
+        ->first();
+    $numero = ($contador == null) ? 0 : $contador->doc;
 
-      DB::commit();
+    $paciente = new Notasadm;
+    $paciente->tipo = 2;
+    $paciente->ndocumento = $numero + 1;
+    $paciente->idcliente = $aventa->idcliente;
+    $paciente->descripcion = "N/C por Devolucion";
+    $paciente->referencia = $aventa->tipo_comprobante . " " . $aventa->serie_comprobante . " " . $aventa->num_comprobante;
+    $paciente->monto = $mnc;
+    $paciente->fecha = $mytime->toDateTimeString();
+    $paciente->pendiente = $mnc;
+    $paciente->pordevolucion = 1;
+    $paciente->iddocnc = $request->get('idventa');
+    $paciente->usuario = Auth::user()->name;
+    $paciente->save();
+} elseif ($devolverDinero === '1' || $devolverDinero === 1) {
+    // Devolver dinero: MovBancos + Devoludinero
+    $datcliente = Clientes::findOrFail($aventa->idcliente);
+
+    $data = explode("_", $request->get('idpago'));
+    $idrecibo = $data[0];
+    $idbanco = $data[1] ?? null;
+    $datrecibo = Recibos::findOrFail($idrecibo);
+    $valort = DB::table('monedas')->where('idmoneda', '=', $idbanco)->first();
+
+    $mmov = $mnc; 
+    if ($valort != null) {
+        if ($valort->tipo == 0) { $mmov = $mnc; }
+        if ($valort->tipo == 1) { $mmov = ($mnc * $datrecibo->tasab); }
+        if ($valort->tipo == 2) { $mmov = ($mnc / $datrecibo->tasab); }
+    }
+
+    $mov = new MovBancos;
+    $mov->idbanco = $valort->idbanco ?? 0;
+    $mov->clasificador = 13;
+    $mov->tipo_mov = "N/D";
+    $mov->numero = "FAC" . $aventa->idventa;
+    $mov->moneda = $valort->nombre ?? '';
+    $mov->concepto = "Devolucion Dinero";
+    $mov->idbeneficiario = $datcliente->id_cliente;
+    $mov->identificacion = $datcliente->nombre;
+    $mov->ced = $datcliente->cedula;
+    $mov->tipo_per = $datcliente->tipo;
+    $mov->monto = $mmov;
+    $mov->tasadolar = $datrecibo->tasab;
+    $mov->fecha_mov = $mytime->toDateTimeString();
+    $mov->user = Auth::user()->name;
+    $mov->save();
+
+    $recibo = new Devoludinero;
+    $recibo->documento = "FAC";
+    $recibo->iddocumento = $aventa->idventa;
+    $recibo->idbanco = $valort->idbanco ?? 0;
+    $recibo->moneda = $valort->nombre ?? '';
+    $recibo->recibido = $mmov;
+    $recibo->monto = $mnc;
+    $recibo->tasap = $datrecibo->tasap;
+    $recibo->tasab = $datrecibo->tasab;
+    $recibo->idmovban = $mov->id_mov;
+    $recibo->referencia = "FAC" . $aventa->idventa;
+    $recibo->fecha = $mytime;
+    $recibo->usuario = Auth::user()->name;
+    $recibo->save();
+}
+
+  /*    DB::commit();
     } catch (\Exception $e) {
         DB::rollback();
        //  Opcional: Log::error($e->getMessage()); para depurar si algo falla
-    }   
+    }   */
 
     return Redirect::to('showdevolucion/' . $request->get('idventa'));
 }

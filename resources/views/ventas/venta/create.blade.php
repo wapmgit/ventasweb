@@ -92,7 +92,7 @@ $count = 0;
 	<form action="{{route('guardarventa')}}" method="POST" id="formventa" enctype="multipart/form-data" >         
         {{csrf_field()}}
             <div class="row" style="background-color:#edefef">
-                <div class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
+                <div class="col-lg-4 col-md-4 col-sm-4 col-xs-12">
                     <div class="form-group">
 						<input type="hidden" value="{{$empresa->tc}}" id="valortasa" name="tc" class="form-control">
 						<input type="hidden" value="{{$empresa->peso}}" id="valortasap" name="peso" class="form-control">
@@ -106,13 +106,20 @@ $count = 0;
 						<input type="hidden" value="" id="tipocli" name="tipocli">
 						<input type="hidden" value="" id="limitcre" name="limitcre">
                     </div>
+				
                 </div>
-                
-				<div  class="col-lg-6 col-md-6 col-sm-6 col-xs-12">
-					<table><tr><td>	<div class="form-group">
+				<div  class="col-lg-8 col-md-8 col-sm-8 col-xs-12">
+					<table><tr>@php if($rol->docFiscal==1){ @endphp<td>	<div class="form-group">
+						<label for="serie_comprobante">Tipo</label>
+						<div class="form-group">					
+            			<select name="tipo_comprobante" class="form-control">           		
+            				<option value="docFiscal">Factura</option>
+            				<option value="FAC">Nota</option>
+            			</select>            			
+						</div>
+					</div></td>@php } @endphp<td>	<div class="form-group">
 						<label for="serie_comprobante">Fecha Emision </label>
 							<input type="date" name="fecha_emi" <?php if ($nivel=="L"){?> readonly <?php }  ?>  id="fecha_emi" value="<?php echo $fserver;?>" class="form-control control-sm">
-							<input type="hidden" name="tipo_comprobante" class="form-control" value="FAC">
 						</div></td><td><div class="form-group">
 							<label for="serie_comprobante">#Control</label>
 							<input type="hidden" style="background-color:#edefef" name="serie_comprobante"  value="{{$empresa->serie}}" size="5" class="form-control"> 

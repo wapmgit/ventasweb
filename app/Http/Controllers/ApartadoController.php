@@ -426,6 +426,7 @@ catch(\Exception $e)
 									$mov->iddocumento=$recibo->idrecibo;
 									$mov->tipo_mov="N/C";
 									$mov->numero="APA-".$request->get('venta')." Rec-".$recibo->idrecibo;
+									$mov->moneda=$idbanco[$contp];
 									$mov->concepto="Cobranza Apartado";
 									$mov->idbeneficiario=$cliente->idcliente;	
 									$mov->identificacion="";

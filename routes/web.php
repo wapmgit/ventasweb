@@ -27,6 +27,7 @@ use App\Http\Controllers\RutasController;
 use App\Http\Controllers\PedidoSheinController;
 use App\Http\Controllers\CampanaController;
 use App\Http\Controllers\FiscalController;
+use App\Http\Controllers\TelegramBotController;
 
 
 Route::get('/', function () {
@@ -382,3 +383,5 @@ Route::get('/test-fiscal', [FiscalController::class, 'probarImpresora']);
 Route::get('/test-serial', [FiscalController::class, 'consultarSerial']);
 Route::get('/test-status', [FiscalController::class, 'consultarStatus']);
 Route::get('/test-factura', [FiscalController::class, 'probarFactura']);
+//de telegram
+Route::post('/telegram/webhook', [TelegramBotController::class, 'webhook']);

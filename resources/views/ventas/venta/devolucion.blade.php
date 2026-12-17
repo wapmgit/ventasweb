@@ -113,7 +113,15 @@ return $insertar_ceros = $recibo.$numero;
 				   <td><?php echo number_format( $re->monto, 2,',','.'); ?></td>
 				  <td>{{$re->referencia}}</td>                        
 				</tr>
-				@endforeach                                      
+				@endforeach     
+					@foreach($dinerodevuelto as $re) <?php  $acum=$acum-$re->monto;?>
+				<tr >
+				   <td>{{$re->moneda}}</td>
+				   <td><?php echo number_format( $re->recibido, 2,',','.'); ?></td>
+				  <td colspan="2">Devolucion Dinero {{$re->monto}}$</td>                                               
+				  <td>{{$re->referencia}}</td>                        
+				</tr>
+				@endforeach   				
 			  </tbody>
 			   <tfoot >                    
 				  <th colspan="3">Total</th>
@@ -184,6 +192,13 @@ Swal.fire({
 });
     });
 $('#pdevolu').click(function(){
+		var devolver = $('input[name="devolver_dinero"]:checked').val();
+        var pagoSeleccionado = $('input[name="idpago"]:checked').length;
+
+        if (devolver === '1' && pagoSeleccionado === 0) {
+            alert('Por favor, seleccione la moneda o forma de pago en la que devolverá el dinero.');
+            return false;
+        }
 	var ncnt=$("#idcantidad").val();
 	var cntold=$("#cntold").val();
 	if(parseFloat(ncnt) <= parseFloat(cntold)){
